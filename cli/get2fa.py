@@ -30,8 +30,7 @@ def load_secrets():
         path = _safe_config_path()
         if not os.path.exists(path):
             return {}
-        with open(path, 'r') as f:
-            return json.load(f)
+        return json.loads(Path(path).read_text(encoding='utf-8'))
     except Exception as e:
         print(f"Error loading secrets: {e}")
         return {}
@@ -39,8 +38,7 @@ def load_secrets():
 def save_secrets(secrets):
     try:
         path = _safe_config_path()
-        with open(path, 'w') as f:
-            json.dump(secrets, f, indent=4)
+        Path(path).write_text(json.dumps(secrets, indent=4), encoding='utf-8')
         os.chmod(path, 0o600)
         print(f"Secrets saved to {path}")
     except Exception as e:
