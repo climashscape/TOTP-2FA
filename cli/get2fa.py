@@ -9,11 +9,28 @@ from pathlib import Path
 # Config file path
 CONFIG_FILE = Path.home() / ".totp-secrets.json"
 
+def _safe_config_path():
+    """Normalize CONFIG_FILE and confine it to the user's home directory.
+
+    Defense-in-depth guard against path traversal: explicitly rejects any
+    path containing '..' segments, then asserts the resolved real path
+    stays inside the home directory boundary.
+    """
+    base = os.path.realpath(os.path.expanduser("~"))
+    raw = os.fspath(CONFIG_FILE)
+    if ".." in Path(raw).parts:
+        raise ValueError(f"Config path contains '..' segment: {raw}")
+    resolved = os.path.realpath(raw)
+    if os.path.commonpath([resolved, base]) != base:
+        raise ValueError(f"Config path escapes home directory: {resolved}")
+    return resolved
+
 def load_secrets():
-    if not CONFIG_FILE.exists():
-        return {}
     try:
-        with open(CONFIG_FILE, 'r') as f:
+        path = _safe_config_path()
+        if not os.path.exists(path):
+            return {}
+        with open(path, 'r') as f:
             return json.load(f)
     except Exception as e:
         print(f"Error loading secrets: {e}")
@@ -21,9 +38,11 @@ def load_secrets():
 
 def save_secrets(secrets):
     try:
-        with open(CONFIG_FILE, 'w') as f:
+        path = _safe_config_path()
+        with open(path, 'w') as f:
             json.dump(secrets, f, indent=4)
-        print(f"Secrets saved to {CONFIG_FILE}")
+        os.chmod(path, 0o600)
+        print(f"Secrets saved to {path}")
     except Exception as e:
         print(f"Error saving secrets: {e}")
 
